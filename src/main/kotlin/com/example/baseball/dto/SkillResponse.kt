@@ -108,14 +108,15 @@ data class SkillResponse(
     }
 
     /**
-     * 썸네일. fixedRatio=true 면 이미지를 1:1 비율로 원본 유지(크롭 없음)하고 버튼은 가로 최대 2개.
-     * false(기본)면 2:1로 중앙 크롭 → 정사각 이미지는 위아래가 잘리므로, 1:1 이미지에는 true를 쓴다.
+     * 썸네일. width/height를 안 주면 카카오가 1:1 프레임에 넣어, 2:1 이미지엔 위아래 여백(레터박스)이 생긴다.
+     * 단일 카드는 2:1(800×400) 또는 1:1(800×800)만 지원 — 실제 이미지 비율과 맞춰서 넣는다.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     data class Thumbnail(
         val imageUrl: String,
         val altText: String? = null,
-        val fixedRatio: Boolean? = null,
+        val width: Int? = null,
+        val height: Int? = null,
     )
 
     /**

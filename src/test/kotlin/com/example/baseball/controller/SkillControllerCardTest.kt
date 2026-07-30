@@ -44,8 +44,9 @@ class SkillControllerCardTest @Autowired constructor(
             jsonPath("$.template.outputs[0].basicCard.thumbnail.imageUrl") {
                 value("https://img.test/images/start.png?v=4")
             }
-            // 시작 이미지는 2:1 배너 → fixedRatio=false(네이티브 2:1, 크롭 없음)
-            jsonPath("$.template.outputs[0].basicCard.thumbnail.fixedRatio") { value(false) }
+            // 시작 이미지는 2:1(800×400) 실사이즈를 명시해 여백 없이 노출한다.
+            jsonPath("$.template.outputs[0].basicCard.thumbnail.width") { value(800) }
+            jsonPath("$.template.outputs[0].basicCard.thumbnail.height") { value(400) }
             // 버튼은 한 줄에 가로 정렬(2개)로 노출한다.
             jsonPath("$.template.outputs[0].basicCard.buttonLayout") { value("horizontal") }
             // 시작 카드 버튼은 [포기, 제출(멘션 프리필)] 순이다(제출을 우측에 둔다).

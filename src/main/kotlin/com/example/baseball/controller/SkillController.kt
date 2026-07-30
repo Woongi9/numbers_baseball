@@ -37,7 +37,7 @@ class SkillController(
 
     /**
      * 이미지 카드로 노출하는 3종 썸네일(확장자 포함). static/images/ 아래 실제 파일명과 일치해야 한다.
-     * 전부 2:1(800×400)이라 fixedRatio=false(네이티브 2:1, 크롭 없음)로 노출한다.
+     * 전부 2:1(800×400) 실사이즈 — Thumbnail.width/height로 명시해 노출한다.
      * 진행중 추측(strike/ball/out)은 이미지 없이 TextCard로 응답한다.
      */
     private enum class ResultImage(val file: String) {
@@ -195,8 +195,9 @@ class SkillController(
             thumbnail = SkillResponse.Thumbnail(
                 imageUrl = "${imageBaseUrl.trimEnd('/')}/${image.file}?v=$imageVersion",
                 altText = title.take(SkillResponse.BasicCard.TITLE_MAX),
-                // 썸네일 3종 전부 2:1 → fixedRatio=false(네이티브 2:1, 크롭 없음).
-                fixedRatio = false,
+                // 썸네일 3종 전부 800×400(2:1) 실제 크기 → 명시해야 1:1 기본 프레임에 눌려 여백이 안 생긴다.
+                width = 800,
+                height = 400,
             ),
             title = title.take(SkillResponse.BasicCard.TITLE_MAX),
             description = description.take(SkillResponse.BasicCard.DESC_MAX),
