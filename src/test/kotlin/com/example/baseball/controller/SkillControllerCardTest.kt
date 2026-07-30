@@ -42,7 +42,7 @@ class SkillControllerCardTest @Autowired constructor(
             status { isOk() }
             jsonPath("$.template.outputs[0].simpleText") { doesNotExist() }
             jsonPath("$.template.outputs[0].basicCard.thumbnail.imageUrl") {
-                value("https://img.test/images/start.png?v=6")
+                value("https://img.test/images/start.png?v=7")
             }
             // 시작 이미지는 2:1(800×400) 실사이즈를 명시해 여백 없이 노출한다.
             jsonPath("$.template.outputs[0].basicCard.thumbnail.width") { value(800) }
@@ -74,7 +74,7 @@ class SkillControllerCardTest @Autowired constructor(
         }.andExpect {
             status { isOk() }
             jsonPath("$.template.outputs[0].basicCard.thumbnail.imageUrl") {
-                value("https://img.test/images/answer.png?v=6")
+                value("https://img.test/images/answer.png?v=7")
             }
             jsonPath("$.template.outputs[0].basicCard.buttons.length()") { value(2) }
             jsonPath("$.template.outputs[0].basicCard.buttons[0].messageText") { value("랭킹") }
@@ -155,7 +155,7 @@ class SkillControllerCardTest @Autowired constructor(
         }.andExpect {
             status { isOk() }
             jsonPath("$.template.outputs[0].basicCard.thumbnail.imageUrl") {
-                value("https://img.test/images/giveup.png?v=6")
+                value("https://img.test/images/giveup.png?v=7")
             }
             jsonPath("$.template.outputs[0].basicCard.title") { value("🏳️ 게임 포기") }
             jsonPath("$.template.outputs[0].basicCard.buttons.length()") { value(2) }
