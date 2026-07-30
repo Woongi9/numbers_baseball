@@ -33,7 +33,7 @@ class SkillController(
      * `?v=N`으로 URL을 바꿔 전 캐시 계층을 강제 갱신한다(PLAN STEP 12 "파일명 버저닝" 대체).
      * ponytail: 전역 버전 1개 — 이미지 하나만 바꿔도 5종 URL이 다 바뀜(재요청). 이미지가 작고 드물게 바뀌어 무해.
      */
-    private val imageVersion = "5"
+    private val imageVersion = "6"
 
     /**
      * 이미지 카드로 노출하는 3종 썸네일(확장자 포함). static/images/ 아래 실제 파일명과 일치해야 한다.
