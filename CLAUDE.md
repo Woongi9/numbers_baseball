@@ -85,7 +85,7 @@ Gradle `-Pprofile=<name>` 속성(기본 `local`)으로 제어하며, 빌드 시�
 
 | 이름 | 카카오 페이로드 경로 | 폴백 | 매핑 |
 |---|---|---|---|
-| `appUserId` | `userRequest.user.properties.appUserId` | **없음 → 예외** | `User.appUserId` (PK는 별도 `id`) |
+| `appUserId` | `userRequest.user.properties.appUserId` | `botUserKey` (임시, 비즈니스 인증 전) | `User.appUserId` (PK는 별도 `id`) |
 | `botUserKey` | `userRequest.user.properties.botUserKey` | `user.id` (스펙상 `user.type == "botUserKey"`면 동일 값) | `BotUser.botUserKey` (PK는 별도 `id`) |
 | `botKey` | `userRequest.chat.properties.botGroupKey` | `botUserKey` (1:1 채팅 = 유저 자신이 방) | `BotUser.botKey`, `Game.botKey` |
 
@@ -93,7 +93,7 @@ Gradle `-Pprofile=<name>` 속성(기본 `local`)으로 제어하며, 빌드 시�
 
 **`ChatIdentity`가 유일한 확정 지점이다.** `SkillRequest` DTO는 `chat`·`properties`·`appUserId`·`botUserKey`를 전부 nullable로 받는다 — DTO를 non-null로 못 박으면 값이 빠진 페이로드 한 건에 **Jackson 역직렬화가 실패해 500**이 나가고, 이건 `SkillExceptionHandler`가 못 잡는다(핸들러 진입 전 단계). 즉 방 전체가 먹통이 된다. 위 표의 폴백 규칙은 `ChatIdentity.from(request)` **한 곳에만** 존재하고, 서비스 계층은 non-null `ChatIdentity`만 받는다. 적용처는 `SkillController.play`와 `LogTraceAspect.trace` 두 곳.
 
-**`appUserId` 부재는 폴백하지 않고 거부한다.** `appUserId ?: botUserKey`로 때우면 같은 사람이 A방·B방에 있을 때 `users` 행이 2개로 갈려 **방마다 다른 점수가 노출된다** — 위의 "노출되는 점수는 언제나 전역 `User.score`" 규칙이 깨진다. 대신 `MissingAppUserIdException`을 던져 게임도 진행하지 않고 안내 응답으로 끝낸다. 이 예외가 `IllegalArgumentException`/`IllegalStateException` **어느 것도 아니어야** 하는 이유는 `LogTraceAspect`가 그 둘만 `REJECTED`(정상 유저 흐름)로 분류하기 때문이다 — 별도 타입이라야 `ERROR`로 남아 CloudWatch `error_count` 알람이 붙고, 앱키 연동이 끊긴 걸 조용한 데이터 오염이 아니라 알람으로 알게 된다. (`appUserId`는 채널에 카카오 앱키가 연동된 경우에만 내려온다 — 아래 멘션 타입 항목과 같은 뿌리의 제약이다.) 근거: `docs/2026-07-23-kakao-identity-and-room-scoped-game-design.md` D2·D3·D4.
+**`appUserId` 부재는 (임시로) `botUserKey`에 폴백한다.** 카카오 비즈니스 채널 인증(사업자 등록 → 카카오 디벨로퍼스 앱 연동) 전에는 `appUserId`가 아예 내려오지 않는데, 그렇다고 게임을 계속 거부할 수는 없어 `ChatIdentity.from`이 `appUserId ?: botUserKey`로 임시 전역 키를 만든다. 원래는 이게 위험한 땜빵이다 — 같은 사람이 A방·B방에 있으면 `users` 행이 2개로 갈려 **방마다 다른 점수가 노출**되기 때문("노출되는 점수는 언제나 전역 `User.score`" 규칙 위반). 그래서 인증 완료 후 진짜 `appUserId`가 처음 도착하면 `UserService.getOrCreateUser`가 `botUserKey`로 만들어졌던 임시 `User` 행을 진짜 `appUserId`로 **개명**해 점수를 그대로 이관한다(신규 행 생성이 아님) — 단일 봇 운영 중엔 `botUserKey`가 방과 무관하게 안정적이라 성립하는 임시 가정이고, 인증 완료 후 언젠가 폴백 자체를 걷어낼 계획이다(`PLAN.md` "appUserId 임시 폴백 → 정식 전환" 참고). `MissingAppUserIdException`은 `appUserId`도 `botUserKey`도 없는(스펙상 사실상 불가능한) 경우를 대비해 여전히 존재하고 `IllegalArgumentException`/`IllegalStateException` 어느 것도 상속하지 않는다 — `LogTraceAspect`가 그 둘만 `REJECTED`(정상 유저 흐름)로 분류하므로, 별도 타입이라야 `ERROR`로 남아 CloudWatch `error_count` 알람에 걸린다. 근거: `docs/2026-07-23-kakao-identity-and-room-scoped-game-design.md` D2·D3·D4, `PLAN.md`.
 
 **유일성 / 집계 규칙(grain):** `BotUser`의 정체성은 `(botKey, botUserKey)` — 그게 유니크 제약이다. 카카오는 `botUserKey`가 방 간 유일하다고 **보장하지 않으므로**(챗봇 기준 키), 두 방의 같은 사람이 `botUserKey`는 같고 `botKey`만 다른 두 `BotUser` 행이 될 수 있다. **`BotUser`를 스냅샷/집계하는 모든 테이블은 `(botKey, botUserKey)` grain을 써야 한다** — 예: `season_bot_scores`는 `UNIQUE(year_month, bot_key, bot_user_key)`; `bot_key`를 빼면 유니크 충돌로 전체 쓰기가 롤백될 위험(이게 시즌 리셋 스냅샷 설계를 물었다).
 

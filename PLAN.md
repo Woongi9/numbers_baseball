@@ -1026,10 +1026,25 @@ STEP 9 STEP C(점수 적립) 완료
 
 ---
 
+## 6-F. 🔑 [2026-07-30 추가] appUserId 임시 폴백 → 정식 전환
+
+> **배경**: 카카오 채널에 비즈니스(사업자 등록) 인증·카카오 디벨로퍼스 앱 연동이 안 돼 있어 `appUserId`가 요청에 안 실려 온다. 원래 설계(`docs/2026-07-23-kakao-identity-and-room-scoped-game-design.md` D2·D3·D4)는 이걸 거부(`MissingAppUserIdException`)하는 쪽이었으나, 인증 전엔 게임 자체가 아예 안 되므로 임시로 `botUserKey` 폴백을 다시 켠다(`ChatIdentity.from`, `UserService.getOrCreateUser`).
+
+- **지금(임시)**: `appUserId ?: botUserKey`. 단일 봇 운영 중엔 `botUserKey`가 방과 무관하게 안정적이라 전역 키로 대신 써도 됨 — 단, 여러 봇/채널을 운영하게 되면 이 가정이 깨진다(그때는 이 폴백을 계속 켜둘 수 없음).
+- **이관 경로**: 인증 완료 후 진짜 `appUserId`가 처음 도착하면, `botUserKey`로 만들어졌던 임시 `User` 행을 진짜 `appUserId`로 **개명**해 누적 점수를 그대로 승계한다(신규 유저 생성 아님) — 이미 구현·테스트됨(`UserService.getOrCreateUser`, `UserServiceTest`, `SkillControllerIntegrationTest`).
+- **정식 전환 시 할 일** (사업자 등록번호 발급 → 카카오 비즈니스 채널 인증 → 카카오 디벨로퍼스 앱 연동 완료 후):
+  1. 실제 요청에 `appUserId`가 채워져 오는지 로그로 확인.
+  2. `ChatIdentity.from`의 `?: botUserKey` 폴백을 제거하고 `?: throw MissingAppUserIdException()`으로 되돌린다(과거 `1a163fc` 형태).
+  3. 이관 로직(`getOrCreateUser`의 개명 분기)은 **당분간 유지** — 아직 임시 `botUserKey` 행으로 남아있는 기존 유저들이 실제 `appUserId`로 넘어올 시간이 필요하므로, 유예 기간(예: 1~2주) 관측 후 제거.
+  4. 이관 완료 후에도 `botUserKey` 행이 남아있는 유저는 개인정보/휴면 처리 정책에 맞춰 별도 정리.
+
+---
+
 ## 7. 리스크 & 주의사항
 
 | 리스크 | 영향 | 대응 |
 |--------|------|------|
+| **appUserId 임시 폴백** 🆕 | 🟡 인증 전 같은 사람이 여러 봇/채널에 있으면 점수 분리 노출 가능(현재는 단일 봇이라 무영향) | 인증 완료 후 폴백 제거(6-F), 그 전까진 봇 하나만 운영 |
 | **채팅방 식별자 부재** 🆕 | 🟢 채팅방 랭킹 불가 | 실제 요청 JSON 로깅 후 A안(채팅방키)/B안(방 코드) 결정 — STEP 10 선행 |
 | **점수 밸런싱** 🆕 | 점수 인플레/저평가 | 상수(BASE/STEP/MIN_GAIN)를 설정값으로 분리해 배포 없이 조정, 산정식 단위테스트 |
 | 5초 타임아웃 | 응답 실패 | 랭킹 조회를 `bot_users(bot_key, score)`·`users(score)` 인덱스로 경량화, TOP 10 LIMIT |

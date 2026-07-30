@@ -5,12 +5,9 @@ import org.slf4j.LoggerFactory
 import org.slf4j.MDC
 
 /**
- * 카카오가 appUserId 를 보내지 않은 요청.
- *
- * 폴백으로 때우지 않는 이유: appUserId 없이 botUserKey 로 전역 유저를 만들면 같은 사람이 방마다 다른
- * User 행으로 갈려 방마다 다른 점수가 노출된다(점수는 언제나 전역 User.score 기준이어야 한다).
- * IllegalArgument/IllegalState 를 상속하지 않는 것도 의도적이다 — LogTraceAspect 가 그 둘만
- * REJECTED(정상 유저 흐름)로 분류하므로, 별도 타입이라야 ERROR 로 남아 알람에 잡힌다.
+ * appUserId 는 현재 botUserKey 로 임시 폴백되므로([from] 참고) 이 예외는 실사용 경로에서 던져지지 않는다.
+ * 비즈니스 인증 완료 후 폴백을 걷어내면(PLAN.md "appUserId 임시 폴백 → 정식 전환" 참고) 다시 던져질 자리라
+ * 핸들러(SkillExceptionHandler)·fromOrNull 처리는 남겨둔다.
  */
 class MissingAppUserIdException :
     RuntimeException("카카오 appUserId 가 요청에 없습니다. 채널 앱키 연동을 확인하세요.")
@@ -24,11 +21,13 @@ data class ChatIdentity(
     companion object {
         private val log = LoggerFactory.getLogger(ChatIdentity::class.java)
 
-        /** @throws MissingAppUserIdException appUserId 가 요청에 없을 때 */
         fun from(request: SkillRequest): ChatIdentity {
             val user = request.userRequest.user
-            val appUserId = user.properties?.appUserId ?: throw MissingAppUserIdException()
             val botUserKey = user.properties?.botUserKey ?: fallback("botUserKey", user.id)
+            // temp: 비즈니스 인증 전이라 appUserId 가 안 온다. 단일 봇이라 botUserKey 가 사실상
+            // 안정적 전역 키다. 인증 완료 후 UserService 가 임시행을 진짜 appUserId 로 개명한다.
+            // 계획: PLAN.md "appUserId 임시 폴백 → 정식 전환" 참고.
+            val appUserId = user.properties?.appUserId ?: botUserKey
             val botKey = request.userRequest.chat?.properties?.botGroupKey
                 ?: fallback("botKey", botUserKey)
 
