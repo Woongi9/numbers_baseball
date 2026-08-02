@@ -55,7 +55,7 @@ else
   aws logs create-log-group --log-group-name "$LOG_GROUP" --region "$REGION" 2>/dev/null || true
 fi
 
-echo "== Metric Filter 2개 =="
+echo "== Metric Filter 3개 =="
 run logs put-metric-filter \
   --log-group-name "$LOG_GROUP" \
   --filter-name "error_count" \
@@ -68,6 +68,13 @@ run logs put-metric-filter \
   --filter-name "slow_count" \
   --filter-pattern '"slow=true"' \
   --metric-transformations metricName=slow_count,metricNamespace="$NAMESPACE",metricValue=1,defaultValue=0 \
+  --region "$REGION"
+
+run logs put-metric-filter \
+  --log-group-name "$LOG_GROUP" \
+  --filter-name "request_count" \
+  --filter-pattern '"phase=END"' \
+  --metric-transformations metricName=request_count,metricNamespace="$NAMESPACE",metricValue=1,defaultValue=0 \
   --region "$REGION"
 
 echo "== 알람 5개 =="
