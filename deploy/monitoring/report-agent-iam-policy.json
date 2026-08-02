@@ -16,16 +16,24 @@
       "Effect": "Allow",
       "Action": [
         "logs:StartQuery",
-        "logs:GetQueryResults",
         "logs:FilterLogEvents"
       ],
       "Resource": "arn:aws:logs:<REGION>:<ACCOUNT_ID>:log-group:/baseball/app:*"
     },
     {
+      "Sid": "ReadQueryResults",
+      "Effect": "Allow",
+      "Action": [
+        "logs:GetQueryResults",
+        "logs:StopQuery"
+      ],
+      "Resource": "*"
+    },
+    {
       "Sid": "PublishReport",
       "Effect": "Allow",
       "Action": "sns:Publish",
-      "Resource": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:baseball-alerts"
+      "Resource": "arn:aws:sns:<REGION>:<ACCOUNT_ID>:baseball-alarms"
     }
   ]
 }

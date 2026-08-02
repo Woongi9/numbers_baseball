@@ -16,7 +16,7 @@ INSTANCE_ID는 실제 EC2 인스턴스 ID로 치환한다.
    - 크레딧: 같은 차원 `--metric-name CPUCreditBalance --statistics Minimum --period 86400`
 2. 메모리: `--namespace CWAgent --metric-name mem_used_percent --dimensions Name=InstanceId,Value=<INSTANCE_ID> --statistics Average Maximum`
 3. 트래픽: `--namespace Baseball/App --metric-name request_count --statistics Sum Maximum`
-   (Sum=일 총요청, 초당 환산은 Sum/86400. Maximum은 분해능상 참고치)
+   (Sum=일 총요청, 초당 환산은 Sum/86400. Maximum은 분당 카운트(req/분))
 4. 에러: `--namespace Baseball/App --metric-name error_count --statistics Sum`
    (그저께 Sum도 함께 조회해 증감 표기)
 5. 유저: `--namespace Baseball/Users --metric-name total --statistics Maximum`
@@ -41,7 +41,7 @@ fields @timestamp, @message
    <있으면 시각 traceId 메시지 요약, 없으면 "없음">
 ■ CPU 평균 <a>% / 최고 <b>% · 크레딧 최저 <c>
 ■ 메모리 평균 <a>% / 최고 <b>%
-■ 트래픽 평균 <req/s> / 최고 <req/s>
+■ 트래픽 평균 <req/s> / 최고 <req/분>
 ■ 유저 <n>명 (전일 <m> → <±p>%)
 
 ── 최근 15일 추이 (일별 평균/최고) ──
@@ -57,6 +57,6 @@ USERS        <스파크라인>  <시작>→<끝>  (<±p>%, 15일)
 
 ## 발행
 완성 텍스트를 SNS로:
-`aws sns publish --topic-arn arn:aws:sns:ap-northeast-2:<ACCOUNT_ID>:baseball-alerts --subject "숫자야구 일일 리포트 <어제 날짜>" --message "<리포트 전문>"`
+`aws sns publish --topic-arn arn:aws:sns:ap-northeast-2:<ACCOUNT_ID>:baseball-alarms --subject "숫자야구 일일 리포트 <어제 날짜>" --message "<리포트 전문>"`
 
 발행 실패 시 로그만 남기고 종료(다음날 커버). 재시도 없음.
