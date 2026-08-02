@@ -31,6 +31,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("io.mockk:mockk:1.13.13")
     testImplementation(kotlin("test"))
+
+    // CloudWatch 커스텀 지표 푸시(유저수). v2 SDK, BOM으로 버전 관리.
+    implementation(platform("software.amazon.awssdk:bom:2.31.6"))
+    implementation("software.amazon.awssdk:cloudwatch")
 }
 
 tasks.test {
