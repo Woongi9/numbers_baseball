@@ -14,8 +14,10 @@ import java.time.YearMonth
 import java.time.ZoneId
 
 /**
- * 시즌(월간) 점수 리셋 + 리셋 직전 스냅샷 보존.
- * 매월 1일 0시(Asia/Seoul) 실행 → 마감 대상은 직전 달(YearMonth.minusMonths(1)).
+ * 시즌(분기) 점수 리셋 + 리셋 직전 스냅샷 보존.
+ * 1/4/7/10월 1일 0시(Asia/Seoul) 실행. ym 라벨은 직전 "달"(minusMonths(1))이라
+ * 실제 마감 분기가 아니라 그 분기 마지막 달을 가리킨다(예: 4월 실행 → "2026-03").
+ * score 값은 리셋 직전 라이브 누적치라 정확 — 라벨만 분기 단위와 어긋난다.
  *
  * 순서(같은 @Transactional 안 = 원자적):
  *  1. 멱등 가드: 그 달 스냅샷이 이미 있으면 스킵(재실행/수동 트리거 안전).
@@ -32,7 +34,7 @@ class SeasonReset(
     private val log = LoggerFactory.getLogger(javaClass)
     private val seoul = ZoneId.of("Asia/Seoul")
 
-    @Scheduled(cron = "0 0 0 1 * *", zone = "Asia/Seoul")
+//    @Scheduled(cron = "0 0 0 1 1,4,7,10 *", zone = "Asia/Seoul")
     @Transactional
     fun reset() {
         val started = System.currentTimeMillis()
