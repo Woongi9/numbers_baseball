@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 data class StartOutcome(
     val game: Game,
     val replacedAnswer: String?,
+    val streak: StreakExposure? = null,
 )
 
 /**
@@ -54,7 +55,7 @@ class GameService(
         id: ChatIdentity,
         gameDifficulty: GameDifficulty = GameDifficulty.NORMAL,
     ): StartOutcome {
-        userService.register(id)
+        val streak = userService.register(id)
 
         val replaced = gameRepository.findAllByBotKeyAndStatusOrderByIdDesc(id.botKey, GameStatus.PLAYING)
         replaced.forEach { it.giveUp() }
@@ -66,7 +67,7 @@ class GameService(
                 gameDifficulty = gameDifficulty,
             )
         )
-        return StartOutcome(game = game, replacedAnswer = replaced.firstOrNull()?.answer)
+        return StartOutcome(game = game, replacedAnswer = replaced.firstOrNull()?.answer, streak = streak)
     }
 
     /**

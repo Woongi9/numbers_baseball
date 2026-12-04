@@ -6,7 +6,9 @@ import com.example.baseball.domain.user.BotUser
 import com.example.baseball.domain.user.BotUserRepository
 import com.example.baseball.domain.user.User
 import com.example.baseball.domain.user.UserRepository
+import com.example.baseball.service.Experiment
 import org.hamcrest.Matchers.containsString
+import org.hamcrest.Matchers.not
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -119,6 +121,20 @@ class SkillControllerIntegrationTest @Autowired constructor(
             jsonPath("$.template.outputs[0].simpleText.text") { value(containsString("정답 ${game.answer}")) }
             // 승자 멘션은 넣지 않으므로 extra(mentions)가 없어야 한다.
             jsonPath("$.extra") { doesNotExist() }
+        }
+    }
+
+    @Test
+    @DisplayName("streak_v1 스위치가 꺼져 있으면 처리군도 시작 응답에 연속 플레이 줄이 없다")
+    fun streakHiddenWhenExperimentOff() {
+        val userId = generateSequence(0) { it + 1 }.map { "it-streak-off-$it" }
+            .first { Experiment.group(Experiment.STREAK_V1, "app-$it") == "B" }
+        mockMvc.post("/skill/play") {
+            contentType = MediaType.APPLICATION_JSON
+            content = body("시작", userId)
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.template.outputs[0].simpleText.text") { value(not(containsString("🔥"))) }
         }
     }
 

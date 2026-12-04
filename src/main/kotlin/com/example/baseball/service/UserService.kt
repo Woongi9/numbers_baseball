@@ -8,13 +8,22 @@ import com.example.baseball.domain.user.UserRepository
 import com.example.baseball.dto.ChatIdentity
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class ScoreOutcomeByBot (
     val botKey: String,
     val botUserKey: String,
     val score: Int,
+)
+
+/** 시작 시점의 연속 기록과 실험 그룹. 실험 스위치가 꺼져 있으면 만들지 않는다. */
+data class StreakExposure(
+    val group: String,
+    val streakDays: Int,
 )
 
 data class ScoreOutcomeByUser(
@@ -26,6 +35,7 @@ data class ScoreOutcomeByUser(
 class UserService(
     private val userRepository: UserRepository,
     private val botUserRepository: BotUserRepository,
+    @Value("\${experiment.streak-v1.enabled:false}") private val streakV1Enabled: Boolean = false,
 ) {
 
     private val log = LoggerFactory.getLogger(UserService::class.java)
@@ -70,13 +80,36 @@ class UserService(
     }
 
     /**
-     * 게임 시작 시점에 참가자(User/BotUser) 행만 보장한다(점수 변동 없음).
+     * 게임 시작 시점에 참가자(User/BotUser) 행을 보장하고(점수 변동 없음) 연속 기록을 갱신한다.
      * 승리해야만 행이 생기던 문제를 막아, 아직 점수가 없는 참여자도 추적·집계에 포함시킨다.
+     *
+     * 연속 기록은 실험 스위치와 무관하게 두 그룹 모두 갱신한다. 스위치는 표시와 이벤트 로그만 끈다.
+     * ab_exposure 는 대조군도 같은 시점(그날 첫 시작)에 남겨 두 그룹의 분모 조건을 맞춘다.
      */
     @Transactional
-    fun register(id: ChatIdentity) {
+    fun register(id: ChatIdentity): StreakExposure? {
         val user = getOrCreateUser(id)
         getOrCreateBotUser(user, id.botKey, id.botUserKey)
+
+        val today = LocalDate.now(KST)
+        val continued = user.lastStartedOn == today.minusDays(1)
+        val firstToday = user.recordStart(today)
+
+        if (!streakV1Enabled) return null
+        val exposure = StreakExposure(Experiment.group(Experiment.STREAK_V1, id.appUserId), user.streakDays)
+        if (firstToday) {
+            logExperiment("ab_exposure", id, exposure)
+            if (continued) logExperiment("ab_conversion", id, exposure)
+        }
+        return exposure
+    }
+
+    private fun logExperiment(evt: String, id: ChatIdentity, exposure: StreakExposure) {
+        log.info(
+            "evt={} traceId={} exp={} group={} appUserId={} botUserKey={} botKey={} streak={}",
+            evt, MDC.get(TraceKeys.TRACE_ID), Experiment.STREAK_V1, exposure.group,
+            id.appUserId, id.botUserKey, id.botKey, exposure.streakDays,
+        )
     }
 
     /**
@@ -135,5 +168,9 @@ class UserService(
         val higher = userRepository.countByScoreGreaterThan(myScore).toInt()
         val total = userRepository.count().toInt()
         return PercentileCalculator.of(higher = higher, total = total)
+    }
+
+    companion object {
+        private val KST: ZoneId = ZoneId.of("Asia/Seoul")
     }
 }

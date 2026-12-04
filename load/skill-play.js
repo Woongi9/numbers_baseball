@@ -39,7 +39,7 @@ export default function () {
   const userId = `loadtest-${__VU}-${__ITER}`;
   const room = 'loadtest-room';
 
-  play('숫자야구', userId, room);   // 게임 시작
+  play('시작', userId, room);       // 게임 시작 ('숫자야구'는 START 가 아니라 HELP 로 분류된다)
   sleep(1);
   play('1234', userId, room);       // 추측
   sleep(1);

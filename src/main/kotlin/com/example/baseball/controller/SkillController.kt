@@ -84,6 +84,7 @@ class SkillController(
                 val text = buildString {
                     outcome.replacedAnswer?.let { appendLine("진행 중이던 게임(정답 $it)을 종료했어요.") }
                     append("새 게임을 시작했습니다. ${GameService.DIGITS}자리 숫자를 맞혀보세요. (예: 1234)")
+                    outcome.streak?.takeIf { it.group == "B" }?.let { append("\n").append(streakLine(it.streakDays)) }
                 }
                 cardOrText(
                     image = ResultImage.START,
@@ -225,6 +226,10 @@ class SkillController(
         )
         return SkillResponse.textCard(card)
     }
+
+    private fun streakLine(days: Int): String =
+        if (days <= 1) "🔥 오늘 1일째! 내일도 '시작'하면 2일 연속이에요."
+        else "🔥 ${days}일 연속 플레이 중! 내일도 '시작'하면 ${days + 1}일째예요."
 
     /**
      * 정답 축하 연출(STEP-11). 시도 횟수가 적을수록 임팩트가 큰 문구를 준다(성취감·리텐션).

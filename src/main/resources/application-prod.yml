@@ -58,3 +58,9 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+# A/B 실험 streak_v1(docs/2026-11-07-ab-streak-experiment.md). 끄면 표시·이벤트 로그만 멈추고 연속 기록 갱신은 계속된다.
+# 재배포 없이 끄기: EnvironmentFile 에 EXPERIMENT_STREAK_V1_ENABLED=false 추가 후 서비스 재시작.
+experiment:
+  streak-v1:
+    enabled: true
