@@ -2,6 +2,7 @@ package com.example.baseball.service
 
 import com.example.baseball.domain.game.Game
 import com.example.baseball.domain.game.GameDifficulty
+import com.example.baseball.domain.game.GameEndReason
 import com.example.baseball.domain.game.GameRepository
 import com.example.baseball.domain.game.GameStatus
 import com.example.baseball.dto.ChatIdentity
@@ -79,6 +80,7 @@ class GameServiceTest {
             assertEquals(0, saved.tries)
             assertEquals(GameStatus.PLAYING, saved.status)
             assertNull(saved.finishedAt)
+            assertNull(saved.endReason)
             assertValidAnswer(saved.answer, GameDifficulty.NORMAL)
             assertTrue(saved.answer.all { it.isDigit() }, "NORMAL 정답은 전부 숫자")
             verify(exactly = 1) { gameRepository.save(any()) }
@@ -128,7 +130,7 @@ class GameServiceTest {
         }
 
         @Test
-        @DisplayName("방에 진행중 게임이 있으면 GIVEUP 처리하고 그 정답을 replacedAnswer 로 알린다")
+        @DisplayName("방에 진행중 게임이 있으면 GIVEUP·REPLACED 처리하고 그 정답을 replacedAnswer 로 알린다")
         fun abandonsExistingGame() {
             val existing = game("1234")
             playingGames(existing)
@@ -137,6 +139,7 @@ class GameServiceTest {
             val outcome = sut.startGame(identity)
 
             assertEquals(GameStatus.GIVEUP, existing.status)
+            assertEquals(GameEndReason.REPLACED, existing.endReason)
             assertEquals("1234", outcome.replacedAnswer)
             assertEquals(GameStatus.PLAYING, slot.captured.status)
             assertNotEquals(existing, slot.captured)
@@ -154,6 +157,8 @@ class GameServiceTest {
 
             assertEquals(GameStatus.GIVEUP, older.status)
             assertEquals(GameStatus.GIVEUP, newer.status)
+            assertEquals(GameEndReason.REPLACED, older.endReason)
+            assertEquals(GameEndReason.REPLACED, newer.endReason)
             assertEquals("5678", outcome.replacedAnswer) // 최신 게임(newer)의 정답을 알린다
         }
     }
@@ -174,6 +179,7 @@ class GameServiceTest {
             assertTrue(outcome.finished)
             assertEquals(1, outcome.tries)
             assertEquals(GameStatus.WON, g.status)
+            assertEquals(GameEndReason.WON, g.endReason)
         }
 
         @Test
@@ -219,6 +225,7 @@ class GameServiceTest {
             assertFalse(outcome.finished)
             assertEquals(1, outcome.tries)
             assertEquals(GameStatus.PLAYING, g.status)
+            assertNull(g.endReason)
             assertEquals(0, outcome.gain)
             assertEquals(0, outcome.totalScore)
             verify(exactly = 0) { userService.accrue(any(), any()) }
@@ -249,13 +256,14 @@ class GameServiceTest {
     inner class GiveUp {
 
         @Test
-        @DisplayName("포기하면 GIVEUP으로 종료되고 정답을 반환한다")
+        @DisplayName("포기하면 GIVEUP·USER_GIVEUP으로 종료되고 정답을 반환한다")
         fun giveUpReturnsAnswer() {
             val g = game("5273")
             playingGames(g)
 
             assertEquals("5273", sut.giveUp(identity))
             assertEquals(GameStatus.GIVEUP, g.status)
+            assertEquals(GameEndReason.USER_GIVEUP, g.endReason)
         }
 
         @Test

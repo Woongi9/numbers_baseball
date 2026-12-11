@@ -9,6 +9,8 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
 import jakarta.persistence.Table
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 
 /**
@@ -55,27 +57,37 @@ class Game(
     var finishedAt: LocalDateTime? = null
         protected set
 
+    // VARCHAR 로 고정: Hibernate 기본값(MySQL 네이티브 enum)이면 값을 하나 추가할 때마다 prod ALTER 가 필요하다.
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(length = 20)
+    var endReason: GameEndReason? = null
+        protected set
+
     val isPlaying: Boolean get() = status == GameStatus.PLAYING
 
-    /** 추측 1회 기록. 진행 중일 때만 허용. */
     fun recordTry() {
         check(isPlaying) { "이미 종료된 게임입니다." }
         tries++
     }
 
-    /** 정답을 맞혀 종료. */
     fun win() {
-        finish(GameStatus.WON)
+        finish(GameStatus.WON, GameEndReason.WON)
     }
 
-    /** 사용자가 포기하여 종료. */
     fun giveUp() {
-        finish(GameStatus.GIVEUP)
+        finish(GameStatus.GIVEUP, GameEndReason.USER_GIVEUP)
     }
 
-    private fun finish(next: GameStatus) {
+    /** 같은 방에서 새 게임이 시작돼 밀려남. status 는 기존 지표와의 호환을 위해 GIVEUP 그대로 둔다. */
+    fun replace() {
+        finish(GameStatus.GIVEUP, GameEndReason.REPLACED)
+    }
+
+    private fun finish(next: GameStatus, reason: GameEndReason) {
         check(isPlaying) { "이미 종료된 게임입니다." }
         status = next
+        endReason = reason
         finishedAt = LocalDateTime.now()
     }
 }

@@ -42,7 +42,7 @@ class GameService(
     private val userService: UserService,
 ) {
     /**
-     * 새 게임 시작. 방에 진행 중인 게임이 있으면 전부 포기 처리한다.
+     * 새 게임 시작. 방에 진행 중인 게임이 있으면 전부 교체(GIVEUP + REPLACED) 처리한다.
      *
      * "방당 진행중 게임 1건" 을 DB 제약으로 걸지 않는 이유: UNIQUE(bot_key, status) 는 한 방의
      * 두 번째 WON 게임에서 유니크 위반이 나고, MySQL 엔 부분 유니크 인덱스가 없다. 대신 여기서
@@ -58,7 +58,7 @@ class GameService(
         val streak = userService.register(id)
 
         val replaced = gameRepository.findAllByBotKeyAndStatusOrderByIdDesc(id.botKey, GameStatus.PLAYING)
-        replaced.forEach { it.giveUp() }
+        replaced.forEach { it.replace() }
 
         val game = gameRepository.save(
             Game(
